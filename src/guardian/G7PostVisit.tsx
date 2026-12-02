@@ -1,4 +1,4 @@
-import { STATUS_LABEL, useVisit, type ShareChoice } from '../state/visit'
+import { includesHealthConsultation, STATUS_LABEL, useVisit, type ShareChoice } from '../state/visit'
 import './post-visit.css'
 
 const SHARE_LABEL: Record<Exclude<ShareChoice, null>, string> = {
@@ -10,6 +10,7 @@ const SHARE_LABEL: Record<Exclude<ShareChoice, null>, string> = {
 export default function G7PostVisit() {
   const visit = useVisit()
   const done = visit.status === 'done'
+  const hasHealthConsultation = includesHealthConsultation(visit.service)
   const shareLabel = visit.shareChoice === null
     ? '아직 공유 여부를 선택하지 않았습니다.'
     : SHARE_LABEL[visit.shareChoice]
@@ -47,13 +48,15 @@ export default function G7PostVisit() {
               </dl>
             </section>
 
-            <section className="g7-card" aria-labelledby="g7-summary-title">
-              <h2 id="g7-summary-title">건강 상담 결과 요약</h2>
-              <dl className="g7-details" aria-live="polite" aria-atomic="true">
-                <div><dt>요약 공유 선택</dt><dd>{shareLabel}</dd></div>
-                <div><dt>결과 요약</dt><dd>이 시연에서 확인할 수 있는 결과 요약이 없습니다.</dd></div>
-              </dl>
-            </section>
+            {hasHealthConsultation && (
+              <section className="g7-card" aria-labelledby="g7-summary-title">
+                <h2 id="g7-summary-title">건강 상담 결과 요약</h2>
+                <dl className="g7-details" aria-live="polite" aria-atomic="true">
+                  <div><dt>요약 공유 선택</dt><dd>{shareLabel}</dd></div>
+                  <div><dt>결과 요약</dt><dd>이 시연에서 확인할 수 있는 결과 요약이 없습니다.</dd></div>
+                </dl>
+              </section>
+            )}
 
             <section className="g7-card" aria-labelledby="g7-follow-up-title">
               <h2 id="g7-follow-up-title">후속 안내</h2>
