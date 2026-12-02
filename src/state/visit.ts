@@ -133,6 +133,11 @@ export function formatClock(ms: number): string {
   return `${d.getHours()}시 ${d.getMinutes()}분`
 }
 
+// Applied demo visits store multiple service names in the same comma-separated field.
+export function includesHealthConsultation(service: string): boolean {
+  return service.split(',').some(name => name.trim() === '건강 상담')
+}
+
 
 /**
  * Shared wait estimate, used by every screen (elderly and guardian).

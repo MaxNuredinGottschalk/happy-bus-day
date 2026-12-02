@@ -1,7 +1,7 @@
 // Elderly flow E1–E10. The screen follows the visit status set by staff (see staff/DemoPanel.tsx).
 import { useEffect, useRef } from 'react'
 import { go, usePath } from '../router'
-import { useVisit, type VisitStatus } from '../state/visit'
+import { includesHealthConsultation, useVisit, type VisitStatus } from '../state/visit'
 import E1Hello from './screens/E1Hello'
 import E2Settings from './screens/E2Settings'
 import E3Schedule from './screens/E3Schedule'
@@ -29,16 +29,23 @@ export default function ElderlyApp() {
   const path = usePath()
   const v = useVisit()
   const prev = useRef(v.status)
+  const estimateKnown = v.avgMinutesPerPerson !== null
+  const consentFallback = path === 'e10' && !includesHealthConsultation(v.service)
+    ? screenFor(v.status, estimateKnown) ?? 'e1'
+    : null
 
   useEffect(() => {
-    if (prev.current !== v.status) {
-      prev.current = v.status
-      const next = screenFor(v.status, v.avgMinutesPerPerson !== null)
+    const statusChanged = prev.current !== v.status
+    prev.current = v.status
+    if (consentFallback) {
+      window.location.replace('#/' + consentFallback)
+    } else if (statusChanged) {
+      const next = screenFor(v.status, estimateKnown)
       if (next) go(next)
     }
-  }, [v.status, v.avgMinutesPerPerson])
+  }, [consentFallback, v.status, estimateKnown])
 
-  switch (path) {
+  switch (consentFallback ?? path) {
     case 'e2': return <E2Settings />
     case 'e3': return <E3Schedule />
     case 'e4': return <E4Bring />

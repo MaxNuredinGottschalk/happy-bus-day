@@ -7,7 +7,7 @@ const COPY: Record<VisitStatus, { title: string; description: string; next: stri
   waiting: { title: '순서를 기다리고 있습니다', description: '접수를 마치고 호출을 기다리는 중입니다.', next: '어르신은 현장에서 기다리며 직원의 호출을 확인해 주세요.' },
   called: { title: '어르신의 차례를 안내했습니다', description: '호출된 상태이며, 실제 이용 시작은 직원이 별도로 기록합니다.', next: '어르신은 현장 직원의 안내를 받아 이동해 주세요.' },
   in_service: { title: '서비스를 이용하고 있습니다', description: '직원이 실제 이용 시작을 기록했습니다.', next: '이용이 끝나면 직원이 완료 상태를 기록합니다.' },
-  done: { title: '서비스 이용을 마쳤습니다', description: '직원이 이용 완료를 기록했습니다.', next: '건강 상담 결과와 사진의 공유 여부는 별도로 확인해야 합니다.' },
+  done: { title: '서비스 이용을 마쳤습니다', description: '직원이 이용 완료를 기록했습니다.', next: '방문 후 확인에서 이용한 서비스와 후속 안내를 확인하세요.' },
 }
 
 const STEPS: Record<VisitStatus, string> = {
