@@ -54,6 +54,7 @@ export default function DemoPanel() {
           {ELDERLY_SCREENS.map((s) => (
             <button key={s} className={path === s ? 'active' : ''} onClick={() => go(s)}>{s.toUpperCase()}</button>
           ))}
+	  <button className={path === 'g1' ? 'active' : ''} onClick={() => go('g1')}>G1 보호자 홈</button>
           {guardianApplicationScreens.map(({ step, label, route }) => (
             <button key={step} className={currentScreen === step ? 'active' : ''} onClick={() => go(route)}>{label}</button>
           ))}

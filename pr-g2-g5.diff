@@ -1,0 +1,934 @@
+diff --git a/README.md b/README.md
+index ad73ffe..60820b6 100644
+--- a/README.md
++++ b/README.md
+@@ -12,7 +12,15 @@ npm run build      # 빌드가 통과하는지 확인
+ 
+ 화면 오른쪽의 **데모 직원 패널**에서 방문 상태를 바꾸면 어르신 화면이 따라 바뀝니다. 탭 두 개를 열어 두면 둘이 같이 움직입니다. 화면 주소는 `#/e1` \~ `#/e10` 으로 바로 열 수 있습니다.
+ 
+-보호자 방문 현황 G6은 `http://localhost:5173/#/g6` 또는 데모 직원 패널의 **G6 보호자 현황** 버튼으로 확인합니다. 여섯 방문 상태와 대기 정보를 표시하는 시연 화면입니다. G1–G5와 G7은 아직 구현하지 않았습니다. [G6 표시 규칙과 검증 기록](docs/g6-validation.md)을 참고해 주세요.
++보호자 방문 현황 G6은 `http://localhost:5173/#/g6` 또는 데모 직원 패널의 **G6 보호자 현황** 버튼으로 확인합니다. 방문 상태를 **마침**으로 변경하면 G6에서 G7 방문 후 확인으로 이동할 수 있습니다. [G6 표시 규칙과 검증 기록](docs/g6-validation.md)을 참고해 주세요.
++
++### 보호자 방문 신청 시연
++
++1. `http://localhost:5173/#/g2`에서 일정을 고르고 시연용 어르신 정보와 연락처를 입력합니다.
++2. G4에서 내용을 확인하고 신청하면 G5 완료 화면이 열리고, 데모 직원 패널 옆 **임시 신청 DB**에 신청이 추가됩니다.
++3. 저장된 신청을 선택하고 **선택한 신청을 G6에 적용**을 누르면 해당 어르신의 방문 현황을 확인할 수 있습니다. **모두 삭제**로 현재 탭에 저장된 신청 목록을 비울 수 있습니다.
++
++데모 패널의 G3–G5 바로가기는 예시 데이터로 화면을 미리 보여줍니다. 임시 신청 목록은 브라우저 탭에 저장되며 실제 예약·발송 기능은 연동 전입니다.
+ 
+ ## 지금 들어 있는 것
+ 
+@@ -25,7 +33,7 @@ npm run build      # 빌드가 통과하는지 확인
+ |폴더|내용|담당 제안|
+ |-|-|-|
+ |`src/elderly/`|어르신 화면 E1–E10|막스 (기본 틀)|
+-|`src/guardian/`|보호자 화면 (G6 구현, G1–G5·G7 미구현)|성규 / 수연|
++|`src/guardian/`|보호자 화면 G2–G7 (G1 작업 예정)|성규 / 수연|
+ |`src/state/`|공유 데이터·상태|막스 (바꿀 때 먼저 이야기하기)|
+ |`src/styles.css`|색·글자 등 디자인 값|같이|
+ 
+diff --git a/src/App.tsx b/src/App.tsx
+index 4901174..4b3530e 100644
+--- a/src/App.tsx
++++ b/src/App.tsx
+@@ -1,20 +1,43 @@
++import { useEffect, useState } from 'react'
+ import ElderlyApp from './elderly/ElderlyApp'
+ import DemoPanel from './staff/DemoPanel'
++import DemoApplicationPanel from './staff/DemoApplicationPanel'
++import { readDemoApplications, saveDemoApplications, type DemoApplication } from './staff/demoApplication'
+ import G6VisitStatus from './guardian/G6VisitStatus'
+ import G7PostVisit from './guardian/G7PostVisit'
++import GuardianApplication from './guardian/GuardianApplication'
++import { isApplicationStep } from './guardian/application'
+ import { usePath } from './router'
+ 
+-// Guardian screens (G1–G7) will live in src/guardian/ and get their own route prefix, e.g. #/g1.
+ export default function App() {
+   const path = usePath()
++  const [savedApplications, setSavedApplications] = useState(readDemoApplications)
++
++  useEffect(() => {
++    saveDemoApplications(savedApplications)
++  }, [savedApplications])
++  const previewRoute = path.match(/^(demo\/g[345])(?:\/(g[2-5]))?$/)
++  const previewRoot = previewRoute?.[1]
++  const applicationStep = previewRoot ? previewRoute?.[2] ?? previewRoot.slice(5) : path
+   let screen = <ElderlyApp />
++  if (isApplicationStep(applicationStep)) {
++    screen = (
++      <GuardianApplication key={previewRoot ?? 'application'} path={applicationStep}
++        previewRoot={previewRoot} onComplete={storeApplication} />
++    )
++  }
+   if (path === 'g6') screen = <G6VisitStatus />
+   if (path === 'g7') screen = <G7PostVisit />
+ 
++  function storeApplication(application: DemoApplication) {
++    setSavedApplications(current => [...current, application])
++  }
++
+   return (
+     <div className="stage">
+       {screen}
+       <DemoPanel />
++      <DemoApplicationPanel applications={savedApplications} onClear={() => setSavedApplications([])} />
+     </div>
+   )
+ }
+diff --git a/src/guardian/G2Schedule.tsx b/src/guardian/G2Schedule.tsx
+new file mode 100644
+index 0000000..64d63d5
+--- /dev/null
++++ b/src/guardian/G2Schedule.tsx
+@@ -0,0 +1,33 @@
++import { schedules, type Schedule } from './application'
++
++export default function G2Schedule({ selected, onSelect, onNext }: {
++  selected: Schedule | null
++  onSelect: (schedule: Schedule) => void
++  onNext: () => void
++}) {
++  return (
++    <form className="application-body" onSubmit={event => { event.preventDefault(); onNext() }}>
++      <div>
++        <h1 tabIndex={-1}>방문 일정을 고르세요</h1>
++        <p className="application-muted">어르신이 계신 마을 근처 일정이에요.</p>
++      </div>
++      <fieldset>
++        <legend>방문 일정</legend>
++        {schedules.map(schedule => (
++          <label className="application-option application-schedule" key={schedule.id}>
++            <input type="radio" name="schedule" required checked={selected?.id === schedule.id}
++              onChange={() => onSelect(schedule)} />
++            <span className="application-date">
++              <small>11월</small><strong>{schedule.day}</strong><small>목요일</small>
++            </span>
++            <span><strong>{schedule.place}</strong><br />{schedule.time}<br />
++              <small>{schedule.services.join(' · ')}</small>
++            </span>
++          </label>
++        ))}
++      </fieldset>
++      <p className="application-note">남은 자리는 운영팀 확인 후 안내됩니다.</p>
++      <button className="application-primary" type="submit">다음: 어르신 정보</button>
++    </form>
++  )
++}
+diff --git a/src/guardian/G3ElderInfo.tsx b/src/guardian/G3ElderInfo.tsx
+new file mode 100644
+index 0000000..72e3bce
+--- /dev/null
++++ b/src/guardian/G3ElderInfo.tsx
+@@ -0,0 +1,82 @@
++import { isMobileNumber, type ApplicationDraft, type Schedule } from './application'
++
++export default function G3ElderInfo({ draft, schedule, update, onNext }: {
++  draft: ApplicationDraft
++  schedule: Schedule
++  update: (patch: Partial<ApplicationDraft>) => void
++  onNext: () => void
++}) {
++  const [phoneTitle, phoneField] = draft.useGuardianPhone
++    ? ['안내 링크를 받을 보호자 휴대전화', 'guardianPhone'] as const
++    : ['안내 링크를 받을 어르신 휴대전화', 'elderPhone'] as const
++
++  return (
++    <form className="application-body" onSubmit={event => {
++      event.preventDefault()
++      const phoneInput = event.currentTarget.elements.namedItem('phone') as HTMLInputElement
++      if (!isMobileNumber(phoneInput.value.trim())) {
++        phoneInput.setCustomValidity('휴대전화 번호를 확인해 주세요.')
++        phoneInput.reportValidity()
++        return
++      }
++      onNext()
++    }}>
++      <h1 tabIndex={-1}>누구의 방문인가요?</h1>
++      <label className="application-field">
++        방문하실 어르신 성함
++        <input required value={draft.elderName} onChange={event => update({ elderName: event.target.value })}
++          onInput={event => event.currentTarget.setCustomValidity(
++            event.currentTarget.value.trim() ? '' : '어르신 성함을 입력해 주세요.',
++          )} />
++      </label>
++      <label className="application-field">
++        {phoneTitle}
++        <input key={phoneField} name="phone" type="tel" inputMode="tel" required
++          placeholder="010-0000-0000" value={draft[phoneField]} onChange={event => {
++            event.currentTarget.setCustomValidity('')
++            update({ [phoneField]: event.currentTarget.value })
++          }} />
++      </label>
++      <label className="application-check">
++        <input type="checkbox" checked={draft.useGuardianPhone}
++          onChange={event => update({ useGuardianPhone: event.target.checked })} />
++        어르신 휴대전화가 없어요. 제 번호로 받을게요.
++      </label>
++      <fieldset>
++        <legend>받고 싶은 서비스 (여러 개 선택)</legend>
++        <div className="application-options">
++          {schedule.services.map((service, index) => (
++            <label className="application-option" key={service}>
++              <input type="checkbox" checked={draft.services.includes(service)}
++                required={index === 0 && draft.services.length === 0}
++                onChange={event => {
++                  const services = event.target.checked
++                    ? [...draft.services, service]
++                    : draft.services.filter(item => item !== service)
++                  update({ services })
++                }} />
++              {service}
++            </label>
++          ))}
++        </div>
++      </fieldset>
++      <label className="application-field">
++        현장에서 알아야 할 점 <span className="application-muted">(선택)</span>
++        <textarea rows={3} value={draft.note} onChange={event => update({ note: event.target.value })} />
++      </label>
++      <fieldset>
++        <legend>안내 링크를 받는 방법</legend>
++        <div className="application-options">
++          {(['문자 메시지', '카카오톡'] as const).map(channel => (
++            <label className="application-option" key={channel}>
++              <input type="radio" name="channel" required checked={draft.channel === channel}
++                onChange={() => update({ channel })} />
++              {channel}
++            </label>
++          ))}
++        </div>
++      </fieldset>
++      <button className="application-primary" type="submit">다음: 내용 확인</button>
++    </form>
++  )
++}
+diff --git a/src/guardian/G4ApplicationReview.tsx b/src/guardian/G4ApplicationReview.tsx
+new file mode 100644
+index 0000000..c3ff2f7
+--- /dev/null
++++ b/src/guardian/G4ApplicationReview.tsx
+@@ -0,0 +1,58 @@
++import { recipientPhone, type ApplicationDraft, type Schedule } from './application'
++
++export default function G4ApplicationReview({ draft, schedule, agreed, onAgree, onEdit, onSubmit }: {
++  draft: ApplicationDraft
++  schedule: Schedule
++  agreed: boolean
++  onAgree: (value: boolean) => void
++  onEdit: (step: 'g2' | 'g3') => void
++  onSubmit: () => void
++}) {
++  return (
++    <form className="application-body" onSubmit={event => { event.preventDefault(); onSubmit() }}>
++      <div>
++        <h1 tabIndex={-1}>신청 내용을 확인해 주세요</h1>
++        <p className="application-muted">바꿀 내용이 있으면 수정 버튼을 눌러 주세요.</p>
++      </div>
++      <dl className="application-summary">
++        <div>
++          <dt>방문 일정</dt>
++          <dd>{schedule.date} {schedule.time}<br />{schedule.place}</dd>
++          <button type="button" aria-label="방문 일정 수정" onClick={() => onEdit('g2')}>수정</button>
++        </div>
++        <div>
++          <dt>방문하실 어르신</dt>
++          <dd>{draft.elderName.trim()}</dd>
++          <button type="button" aria-label="어르신 정보 수정" onClick={() => onEdit('g3')}>수정</button>
++        </div>
++        <div>
++          <dt>받을 서비스</dt>
++          <dd>{draft.services.join(', ')}</dd>
++          <button type="button" aria-label="서비스 선택 수정" onClick={() => onEdit('g3')}>수정</button>
++        </div>
++        <div>
++          <dt>안내 링크 받는 곳</dt>
++          <dd>{draft.useGuardianPhone ? '보호자' : '어르신'} 휴대전화 · {draft.channel}<br />{recipientPhone(draft)}</dd>
++          <button type="button" aria-label="안내 받을 곳 수정" onClick={() => onEdit('g3')}>수정</button>
++        </div>
++        {draft.note.trim() && (
++          <div>
++            <dt>현장에서 알아야 할 점</dt>
++            <dd>{draft.note.trim()}</dd>
++            <button type="button" aria-label="현장 참고사항 수정" onClick={() => onEdit('g3')}>수정</button>
++          </div>
++        )}
++      </dl>
++      <p className="application-note">건강 결과와 사진을 공유하려면 어르신의 별도 동의가 필요해요.</p>
++      <label className="application-check">
++        <input type="checkbox" required checked={agreed} onChange={event => onAgree(event.target.checked)} />
++        개인정보 수집·이용에 동의합니다.
++      </label>
++      <details>
++        <summary>시연 화면의 개인정보 안내</summary>
++        <p>시연 신청은 이 브라우저 탭의 임시 신청 목록에 저장됩니다. 시연에는 예시 정보를 사용해 주세요.</p>
++      </details>
++      <button className="application-primary" type="submit">신청하기</button>
++    </form>
++  )
++}
+diff --git a/src/guardian/G5ApplicationComplete.tsx b/src/guardian/G5ApplicationComplete.tsx
+new file mode 100644
+index 0000000..73929f9
+--- /dev/null
++++ b/src/guardian/G5ApplicationComplete.tsx
+@@ -0,0 +1,44 @@
++import { useState } from 'react'
++import { recipientPhone, type ApplicationDraft, type Schedule } from './application'
++
++export default function G5ApplicationComplete({ draft, schedule, savedForDemo }: {
++  draft: ApplicationDraft
++  schedule: Schedule
++  savedForDemo: boolean
++}) {
++  const [copyStatus, setCopyStatus] = useState('')
++  const message = `[해피버스데이] ${draft.elderName.trim()}님, ${schedule.date} ${schedule.time} ${schedule.place} 방문 안내입니다. 안내 링크에서 일정과 준비물을 확인하세요.`
++  const recipient = draft.useGuardianPhone ? '보호자' : '어르신'
++
++  async function copyMessage() {
++    try {
++      await navigator.clipboard.writeText(message)
++      setCopyStatus('안내 문구를 복사했어요.')
++    } catch {
++      setCopyStatus('복사할 수 없어요. 위 안내 문구를 직접 선택해 복사해 주세요.')
++    }
++  }
++
++  return (
++    <div className="application-body">
++      <div>
++        <h1 tabIndex={-1}>시연 신청이 완료되었어요</h1>
++        <p className="application-muted">{savedForDemo
++          ? '시연 신청을 임시 DB에 저장했어요. 데모 패널 옆에서 신청을 선택해 방문 현황에 적용할 수 있어요.'
++          : '방문 일정과 받는 곳을 확인하고 안내 문구를 미리 볼 수 있어요.'}</p>
++      </div>
++      <div className="application-note">
++        실제 신청 접수, 문자·카카오톡 발송, 개인 안내 링크·QR 발급은 연동 후 이용할 수 있어요.
++      </div>
++      <section className="application-preview" aria-labelledby="application-preview-title">
++        <h2 id="application-preview-title">안내 메시지 미리보기</h2>
++        <p className="application-muted">{recipient} 휴대전화 · {draft.channel}<br />{recipientPhone(draft)}</p>
++        <p>{message}</p>
++        <p className="application-muted">개인 안내 링크는 발급 후 여기에 표시됩니다.</p>
++      </section>
++      <button className="application-primary" type="button" onClick={copyMessage}>안내 문구 복사</button>
++      {copyStatus && <p role="status">{copyStatus}</p>}
++      <a className="application-secondary" href="#/g6">방문 현황 보기</a>
++    </div>
++  )
++}
+diff --git a/src/guardian/GuardianApplication.tsx b/src/guardian/GuardianApplication.tsx
+new file mode 100644
+index 0000000..74a2e86
+--- /dev/null
++++ b/src/guardian/GuardianApplication.tsx
+@@ -0,0 +1,120 @@
++import { useEffect, useRef, useState } from 'react'
++import { go } from '../router'
++import { useVisit } from '../state/visit'
++import type { DemoApplication } from '../staff/demoApplication'
++import { informationComplete, recipientPhone, schedules, type ApplicationDraft, type ApplicationStep, type Schedule } from './application'
++import G2Schedule from './G2Schedule'
++import G3ElderInfo from './G3ElderInfo'
++import G4ApplicationReview from './G4ApplicationReview'
++import G5ApplicationComplete from './G5ApplicationComplete'
++import './application.css'
++
++const stepNumber = { g2: 1, g3: 2, g4: 3, g5: 4 }
++const previousStep: Record<ApplicationStep, ApplicationStep> = { g2: 'g4', g3: 'g2', g4: 'g3', g5: 'g4' }
++
++export default function GuardianApplication({ path, previewRoot, onComplete }: {
++  path: ApplicationStep
++  previewRoot?: string
++  onComplete: (application: DemoApplication) => void
++}) {
++  const visit = useVisit()
++  const [draft, setDraft] = useState<ApplicationDraft>(() => ({
++    schedule: previewRoot ? schedules[0] : null,
++    elderName: previewRoot ? '김순자' : visit.elderName,
++    elderPhone: previewRoot ? '010-0000-0000' : '',
++    guardianPhone: '', useGuardianPhone: false,
++    services: previewRoot ? schedules[0].services.slice() : [],
++    note: '', channel: previewRoot ? '문자 메시지' : '',
++  }))
++  const [agreed, setAgreed] = useState(false)
++  const [submitted, setSubmitted] = useState(previewRoot === 'demo/g5')
++  const [editing, setEditing] = useState(false)
++  const frame = useRef<HTMLElement>(null)
++
++  let step = path
++  if (step === 'g5' && !submitted) step = 'g4'
++  if (step === 'g4' && !informationComplete(draft)) step = 'g3'
++  if (!draft.schedule) step = 'g2'
++
++  useEffect(() => {
++    if (path !== step) window.location.replace('#/' + (previewRoot ? `${previewRoot}/${step}` : step))
++  }, [path, step, previewRoot])
++
++  useEffect(() => {
++    frame.current?.querySelector('h1')?.focus({ preventScroll: true })
++    window.scrollTo(0, 0)
++  }, [step])
++
++  function navigate(target: ApplicationStep) {
++    go(previewRoot ? `${previewRoot}/${target}` : target)
++  }
++
++  function update(patch: Partial<ApplicationDraft>) {
++    setDraft(current => ({ ...current, ...patch }))
++    setAgreed(false)
++    setSubmitted(false)
++  }
++
++  function selectSchedule(schedule: Schedule) {
++    update({ schedule, services: draft.services.filter(service => schedule.services.includes(service)) })
++  }
++
++  function edit(target: 'g2' | 'g3') {
++    setEditing(true)
++    navigate(target)
++  }
++
++  function review() {
++    if (!informationComplete(draft)) return
++    setEditing(false)
++    navigate('g4')
++  }
++
++  function submit() {
++    if (!agreed || !draft.schedule || !draft.channel || !informationComplete(draft)) return
++    if (!previewRoot && !submitted) {
++      onComplete({
++        elderName: draft.elderName.trim(),
++        schedule: draft.schedule,
++        services: [...draft.services],
++        phone: recipientPhone(draft),
++        useGuardianPhone: draft.useGuardianPhone,
++        channel: draft.channel,
++        note: draft.note.trim(),
++        submittedAt: Date.now(),
++      })
++    }
++    setSubmitted(true)
++    navigate('g5')
++  }
++
++  return (
++    <main className="application" ref={frame}>
++      <header className="application-header">
++        {step === 'g2' && !editing ? <a href="#/g6">‹ 방문 현황</a> : (
++          <button type="button" onClick={() => {
++            if (step === 'g2' && informationComplete(draft)) review()
++            else navigate(previousStep[step])
++          }}>‹ 이전</button>
++        )}
++        <strong>방문 신청</strong>
++        <span aria-label={`4단계 중 ${stepNumber[step]}단계`}>{stepNumber[step]}/4</span>
++      </header>
++      {previewRoot && <p className="application-note">예시 데이터로 미리 보는 신청 화면입니다.</p>}
++      {step === 'g2' && <G2Schedule selected={draft.schedule} onSelect={selectSchedule} onNext={() => {
++        if (editing && informationComplete(draft)) review()
++        else navigate('g3')
++      }} />}
++      {step === 'g3' && draft.schedule && (
++        <G3ElderInfo draft={draft} schedule={draft.schedule} update={update} onNext={review} />
++      )}
++      {step === 'g4' && draft.schedule && (
++        <G4ApplicationReview draft={draft} schedule={draft.schedule} agreed={agreed}
++          onAgree={setAgreed} onEdit={edit} onSubmit={submit} />
++      )}
++      {step === 'g5' && draft.schedule && (
++        <G5ApplicationComplete draft={draft} schedule={draft.schedule} savedForDemo={!previewRoot} />
++      )}
++    </main>
++  )
++}
+diff --git a/src/guardian/README.md b/src/guardian/README.md
+index b4c0923..5d8f409 100644
+--- a/src/guardian/README.md
++++ b/src/guardian/README.md
+@@ -2,8 +2,10 @@
+ 
+ - G6 방문 현황: `G6VisitStatus.tsx` / `#/g6`
+ - G7 방문 후 확인: `G7PostVisit.tsx` / `#/g7`. G6에서 이용 완료 후 들어갈 수 있습니다.
+-- G1–G5: 아직 구현하지 않음.
+-- 기존 `useVisit()`로 상태를 읽기만 합니다. 상태 변경·예약·알림 발송 기능은 없습니다.
++- G2–G5 방문 신청: `#/g2`에서 일정 선택 → 어르신 정보 → 신청 확인 → 완료로 진행합니다.
++- G1: 작업 예정. 데모 직원 패널의 G2에서 빈 신청을 시작하거나, G3–G5를 예시 데이터로 바로 열 수 있습니다.
++- 기존 `useVisit()`로 방문 상태를 읽습니다. G5에서 완료한 신청들은 해당 탭의 `sessionStorage`에 보관합니다. 직원 데모 패널 옆 임시 신청 DB에서 신청을 선택해 G6에 적용하거나, ‘모두 삭제’로 저장 목록을 비울 수 있습니다. G3–G5 미리보기 경로에서는 임시 신청을 저장하지 않습니다.
++- 실제 예약과 알림 발송은 연동되어 있지 않습니다.
+ - G6 스타일은 `guardian.css`의 `.g6` 내부에 한정합니다.
+ - G7 스타일은 `post-visit.css`의 `.g7` 내부에 한정합니다. 완료 이후 방문 정보, 상담 결과 요약 공유 선택과 요약 제공 여부, 후속 안내와 다음 일정의 빈 상태를 보여줍니다.
+ - 현재 시연은 같은 브라우저의 탭 간 공유입니다. 실제 보호자 연결·공개 범위는 미확정이며 실서비스에서 이 화면을 공개하기 전에 정해야 합니다.
+diff --git a/src/guardian/application.css b/src/guardian/application.css
+new file mode 100644
+index 0000000..5827485
+--- /dev/null
++++ b/src/guardian/application.css
+@@ -0,0 +1,196 @@
++.application {
++  width: 390px;
++  max-width: 100%;
++  background: var(--bg);
++  border-radius: 8px;
++  box-shadow: 0 8px 30px rgb(0 0 0 / 18%);
++  line-height: 1.5;
++  overflow-wrap: anywhere;
++}
++
++.application-header {
++  display: grid;
++  grid-template-columns: 1fr auto 1fr;
++  align-items: center;
++  gap: 12px;
++  padding: 8px 20px;
++  border-bottom: 2px solid var(--line);
++  color: var(--teal);
++}
++
++.application-header span {
++  justify-self: end;
++  font-weight: 700;
++}
++
++.application-header a,
++.application-header button,
++.application-summary button {
++  justify-self: start;
++  display: inline-flex;
++  align-items: center;
++  min-height: 44px;
++  padding: 0;
++  border: 0;
++  background: none;
++  color: var(--teal);
++  font: inherit;
++  font-weight: 700;
++}
++
++.application-body {
++  display: grid;
++  gap: 18px;
++  padding: 24px 20px;
++}
++
++.application h1, .application h2, .application p, .application dl {
++  margin: 0;
++}
++
++.application h1 {
++  margin-bottom: 4px;
++  font-size: 1.625rem;
++  line-height: 1.3;
++}
++
++.application h2 { font-size: 1.125rem; }
++.application-muted { color: var(--muted); }
++
++.application fieldset {
++  min-width: 0;
++  display: grid;
++  gap: 8px;
++  margin: 0;
++  padding: 0;
++  border: 0;
++}
++
++.application legend {
++  margin-bottom: 8px;
++  padding: 0;
++  font-weight: 700;
++}
++
++.application-field {
++  display: flex;
++  flex-wrap: wrap;
++  gap: 5px;
++  font-weight: 700;
++}
++
++.application-field input, .application-field textarea {
++  width: 100%;
++  min-height: 44px;
++  padding: 10px 12px;
++  border: 1px solid var(--line);
++  border-radius: 10px;
++  background: #fff;
++  color: inherit;
++  font: inherit;
++  font-weight: 400;
++}
++
++.application-field textarea { resize: vertical; }
++
++.application-options {
++  display: grid;
++  grid-template-columns: repeat(2, minmax(0, 1fr));
++  gap: 8px;
++}
++
++.application-option, .application-check {
++  display: flex;
++  align-items: center;
++  gap: 8px;
++  min-height: 44px;
++  cursor: pointer;
++}
++
++.application-option {
++  padding: 10px;
++  border: 1px solid var(--line);
++  border-radius: 12px;
++  background: #fff;
++}
++
++.application-option:has(:checked) {
++  border-color: var(--teal);
++  background: var(--teal-soft);
++}
++
++.application input:is([type="radio"], [type="checkbox"]) {
++  flex: 0 0 1rem;
++  width: 1rem;
++  height: 1rem;
++  margin: 0;
++  accent-color: var(--teal);
++}
++
++.application-schedule { gap: 10px; }
++.application-date {
++  flex: 0 0 54px;
++  display: grid;
++  padding: 4px;
++  border-radius: 8px;
++  background: var(--teal-soft);
++  color: var(--teal);
++  text-align: center;
++}
++
++.application-date strong { font-size: 1.25rem; }
++.application-option small { color: var(--muted); }
++
++.application-note {
++  padding: 12px;
++  border-radius: 10px;
++  background: var(--teal-soft);
++  font-size: .9rem;
++}
++
++.application-primary, .application-secondary {
++  display: grid;
++  place-items: center;
++  min-height: 48px;
++  padding: 10px;
++  border: 2px solid var(--teal);
++  border-radius: 12px;
++  font: inherit;
++  font-weight: 700;
++  text-align: center;
++}
++
++.application-primary { background: var(--teal); color: #fff; }
++.application-secondary { background: #fff; color: var(--teal); }
++
++.application-summary, .application-preview {
++  padding: 12px 14px;
++  border: 1px solid var(--line);
++  border-radius: 14px;
++  background: #fff;
++}
++
++.application-summary > div {
++  display: grid;
++  grid-template-columns: minmax(0, 1fr) auto;
++  column-gap: 8px;
++  padding: 10px 0;
++}
++
++.application-summary > div + div { border-top: 1px solid var(--line-soft); }
++.application-summary dt { font-weight: 700; }
++.application-summary dd { grid-row: 2; margin: 4px 0 0; }
++.application-summary button { grid-area: 1 / 2 / span 2; padding-inline: 6px; }
++.application-preview { display: grid; gap: 8px; }
++.application details { font-size: .9rem; }
++.application summary { cursor: pointer; color: var(--teal); }
++
++.application :is(a, button, input, textarea, summary):focus-visible {
++  outline: 2px solid var(--teal);
++  outline-offset: 3px;
++}
++
++@media (max-width: 480px) {
++  .application { width: 100%; border-radius: 0; box-shadow: none; }
++  .application-body { padding: 20px 16px; }
++}
+diff --git a/src/guardian/application.ts b/src/guardian/application.ts
+new file mode 100644
+index 0000000..e49c7c3
+--- /dev/null
++++ b/src/guardian/application.ts
+@@ -0,0 +1,45 @@
++export const schedules = [
++  {
++    id: 'dalbit', day: 5, date: '11월 5일(목)', time: '오전 10시 ~ 낮 12시',
++    place: '달빛마을 회관 앞', services: ['건강 상담', '돌봄 상담'],
++  },
++  {
++    id: 'gaon', day: 12, date: '11월 12일(목)', time: '오후 2시 ~ 4시',
++    place: '가온마을 경로당 앞', services: ['복지·민원 상담', '금융 사기 예방'],
++  },
++  {
++    id: 'saesol', day: 19, date: '11월 19일(목)', time: '오전 10시 ~ 낮 12시',
++    place: '새솔마을 버스정류장 앞', services: ['건강 상담'],
++  },
++]
++
++export type Schedule = (typeof schedules)[number]
++export type ApplicationStep = 'g2' | 'g3' | 'g4' | 'g5'
++
++export function isApplicationStep(path: string): path is ApplicationStep {
++  return path === 'g2' || path === 'g3' || path === 'g4' || path === 'g5'
++}
++
++export interface ApplicationDraft {
++  schedule: Schedule | null
++  elderName: string
++  elderPhone: string
++  guardianPhone: string
++  useGuardianPhone: boolean
++  services: string[]
++  note: string
++  channel: '문자 메시지' | '카카오톡' | ''
++}
++
++export function recipientPhone(draft: ApplicationDraft) {
++  return (draft.useGuardianPhone ? draft.guardianPhone : draft.elderPhone).trim()
++}
++
++export function informationComplete(draft: ApplicationDraft) {
++  return Boolean(draft.elderName.trim() && isMobileNumber(recipientPhone(draft))
++    && draft.services.length && draft.channel)
++}
++
++export function isMobileNumber(value: string) {
++  return /^01[016789]\d{7,8}$/.test(value.replace(/[\s-]/g, ''))
++}
+diff --git a/src/staff/DemoApplicationPanel.tsx b/src/staff/DemoApplicationPanel.tsx
+new file mode 100644
+index 0000000..2a1ec17
+--- /dev/null
++++ b/src/staff/DemoApplicationPanel.tsx
+@@ -0,0 +1,83 @@
++import { useState } from 'react'
++import { go } from '../router'
++import { initialState, setVisit } from '../state/visit'
++import type { DemoApplication } from './demoApplication'
++import './demo-application.css'
++
++export default function DemoApplicationPanel({ applications, onClear }: {
++  applications: DemoApplication[]
++  onClear: () => void
++}) {
++  const [selection, setSelection] = useState<DemoApplication | null>(null)
++  const [applied, setApplied] = useState<DemoApplication | null>(null)
++  const selected = selection !== null && applications.includes(selection) ? selection : null
++  const application = selected ?? applications.at(-1)
++
++  function applyApplication() {
++    if (!selected) return
++    const { schedule, elderName, services } = selected
++    setVisit({
++      elderName,
++      dateText: schedule.date,
++      timeText: schedule.time,
++      placeText: schedule.place,
++      service: services.join(', '),
++      status: 'booked',
++      lastCheckedAt: Date.now(),
++      queueNumber: initialState.queueNumber,
++      nowServing: initialState.nowServing,
++      peopleAhead: initialState.peopleAhead,
++      avgMinutesPerPerson: initialState.avgMinutesPerPerson,
++      broughtItems: { ...initialState.broughtItems },
++      helpRequestedAt: null,
++      shareChoice: null,
++    })
++    setApplied(selected)
++    go('g6')
++  }
++
++  function clearApplications() {
++    setSelection(null)
++    setApplied(null)
++    onClear()
++  }
++
++  return (
++    <aside className="demo application-db" aria-labelledby="application-db-title">
++      <h2 id="application-db-title">임시 신청 DB</h2>
++      <small>이 브라우저 탭에 완료한 신청을 저장합니다. 시연용 정보를 입력해 주세요.</small>
++      <button className="application-db-clear" type="button" onClick={clearApplications}
++        disabled={applications.length === 0}>모두 삭제</button>
++      {application ? (
++        <>
++          <fieldset className="application-db-list">
++            <legend>저장된 신청 {applications.length}건</legend>
++            {applications.map((entry, index) => (
++              <label className="application-db-record" key={index}>
++                <input type="radio" name="demo-application" checked={entry === selected}
++                  onChange={() => setSelection(entry)} />
++                <span>
++                  <strong>{entry.elderName}</strong><br />
++                  {entry.schedule.date} · {entry.schedule.place}
++                </span>
++              </label>
++            )).reverse()}
++          </fieldset>
++          <dl>
++            <div><dt>일정</dt><dd>{application.schedule.date} · {application.schedule.time}</dd></div>
++            <div><dt>신청 서비스</dt><dd>{application.services.join(', ')}</dd></div>
++            <div>
++              <dt>안내 수신</dt>
++              <dd>{application.useGuardianPhone ? '보호자' : '어르신'} · {application.channel}<br />{application.phone}</dd>
++            </div>
++            {application.note && <div><dt>현장 참고사항</dt><dd>{application.note}</dd></div>}
++            <div><dt>개인정보 수집·이용</dt><dd>동의</dd></div>
++            <div><dt>신청 완료 시각</dt><dd>{new Date(application.submittedAt).toLocaleString('ko-KR')}</dd></div>
++          </dl>
++          <button type="button" onClick={applyApplication} disabled={!selected}>선택한 신청을 G6에 적용</button>
++          {applied === application && <p role="status">{application.elderName}님의 신청을 G6에 적용했어요.</p>}
++        </>
++      ) : <p role="status">아직 저장된 신청이 없어요. G2에서 신청을 시작해 G5까지 완료해 주세요.</p>}
++    </aside>
++  )
++}
+diff --git a/src/staff/DemoPanel.tsx b/src/staff/DemoPanel.tsx
+index 71d5ef8..bd42b09 100644
+--- a/src/staff/DemoPanel.tsx
++++ b/src/staff/DemoPanel.tsx
+@@ -5,9 +5,17 @@ import { go, usePath } from '../router'
+ import { resetVisit, setStatus, setVisit, STATUS_LABEL, STATUS_ORDER, useVisit, formatClock } from '../state/visit'
+ import { ELDERLY_SCREENS } from '../elderly/ElderlyApp'
+ 
++const guardianApplicationScreens = [
++  { step: 'g2', label: 'G2 일정 선택', route: 'g2' },
++  { step: 'g3', label: 'G3 어르신 정보', route: 'demo/g3' },
++  { step: 'g4', label: 'G4 신청 확인', route: 'demo/g4' },
++  { step: 'g5', label: 'G5 신청 완료', route: 'demo/g5' },
++]
++
+ export default function DemoPanel() {
+   const v = useVisit()
+   const path = usePath() || 'e1'
++  const currentScreen = path.split('/').at(-1)
+   return (
+     <aside className="demo">
+       <h2>데모 직원 패널 (제품 화면 아님)</h2>
+@@ -46,6 +54,9 @@ export default function DemoPanel() {
+           {ELDERLY_SCREENS.map((s) => (
+             <button key={s} className={path === s ? 'active' : ''} onClick={() => go(s)}>{s.toUpperCase()}</button>
+           ))}
++          {guardianApplicationScreens.map(({ step, label, route }) => (
++            <button key={step} className={currentScreen === step ? 'active' : ''} onClick={() => go(route)}>{label}</button>
++          ))}
+           <button className={path === 'g6' ? 'active' : ''} onClick={() => go('g6')}>G6 보호자 현황</button>
+           <button className={path === 'g7' ? 'active' : ''} onClick={() => go('g7')}>G7 방문 후 확인</button>
+         </div>
+diff --git a/src/staff/demo-application.css b/src/staff/demo-application.css
+new file mode 100644
+index 0000000..348456f
+--- /dev/null
++++ b/src/staff/demo-application.css
+@@ -0,0 +1,54 @@
++.application-db {
++  width: 290px;
++  max-width: 100%;
++  overflow-wrap: anywhere;
++}
++
++.application-db p,
++.application-db dl { margin: 0; }
++
++.application-db .application-db-clear { align-self: flex-end; }
++
++.application-db-list {
++  display: grid;
++  gap: 6px;
++  min-width: 0;
++  margin: 0;
++  padding: 0;
++  border: 0;
++}
++
++.application-db-list legend { margin-bottom: 6px; font-weight: 700; }
++
++.application-db .application-db-record {
++  gap: 10px;
++  min-height: 48px;
++  padding: 10px 12px;
++  border: 1px solid var(--line);
++  border-radius: 8px;
++  cursor: pointer;
++}
++
++.application-db-record:has(:checked) {
++  border-color: var(--teal);
++  background: var(--teal-soft);
++}
++
++.application-db-record input { accent-color: var(--teal); }
++
++.application-db dl > div {
++  padding: 8px 0;
++  border-bottom: 1px solid var(--line-soft);
++}
++
++.application-db dt { color: var(--muted); }
++.application-db dd { margin: 0; }
++.application-db button:disabled { cursor: default; opacity: .55; }
++
++@media (min-width: 481px) {
++  .application-db { max-height: calc(100vh - 32px); overflow-y: auto; }
++}
++
++@media (1000px <= width <= 1120px) {
++  .stage > .demo { flex: 1 1 0; min-width: 0; max-width: 340px; }
++}
+diff --git a/src/staff/demoApplication.ts b/src/staff/demoApplication.ts
+new file mode 100644
+index 0000000..f0ef60d
+--- /dev/null
++++ b/src/staff/demoApplication.ts
+@@ -0,0 +1,31 @@
++import type { ApplicationDraft, Schedule } from '../guardian/application'
++
++export type DemoApplication = Pick<ApplicationDraft, 'elderName' | 'services' | 'note' | 'useGuardianPhone'> & {
++  schedule: Schedule
++  phone: string
++  channel: Exclude<ApplicationDraft['channel'], ''>
++  submittedAt: number
++}
++
++const STORAGE_KEY = 'hbd-demo-application-v1'
++
++export function readDemoApplications(): DemoApplication[] {
++  try {
++    const stored = sessionStorage.getItem(STORAGE_KEY)
++    if (!stored) return []
++    const result: DemoApplication | DemoApplication[] | null = JSON.parse(stored)
++    if (Array.isArray(result)) return result
++    return result?.schedule ? [result] : []
++  } catch {
++    return []
++  }
++}
++
++export function saveDemoApplications(applications: DemoApplication[]) {
++  try {
++    if (applications.length === 0) sessionStorage.removeItem(STORAGE_KEY)
++    else sessionStorage.setItem(STORAGE_KEY, JSON.stringify(applications))
++  } catch {
++    // App state keeps the list available when browser storage is disabled.
++  }
++}
