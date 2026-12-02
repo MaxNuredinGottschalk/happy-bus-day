@@ -5,9 +5,17 @@ import { go, usePath } from '../router'
 import { resetVisit, setStatus, setVisit, STATUS_LABEL, STATUS_ORDER, useVisit, formatClock } from '../state/visit'
 import { ELDERLY_SCREENS } from '../elderly/ElderlyApp'
 
+const guardianApplicationScreens = [
+  { step: 'g2', label: 'G2 일정 선택', route: 'g2' },
+  { step: 'g3', label: 'G3 어르신 정보', route: 'demo/g3' },
+  { step: 'g4', label: 'G4 신청 확인', route: 'demo/g4' },
+  { step: 'g5', label: 'G5 신청 완료', route: 'demo/g5' },
+]
+
 export default function DemoPanel() {
   const v = useVisit()
   const path = usePath() || 'e1'
+  const currentScreen = path.split('/').at(-1)
   return (
     <aside className="demo">
       <h2>데모 직원 패널 (제품 화면 아님)</h2>
@@ -45,6 +53,9 @@ export default function DemoPanel() {
         <div className="row" style={{ marginTop: 6 }}>
           {ELDERLY_SCREENS.map((s) => (
             <button key={s} className={path === s ? 'active' : ''} onClick={() => go(s)}>{s.toUpperCase()}</button>
+          ))}
+          {guardianApplicationScreens.map(({ step, label, route }) => (
+            <button key={step} className={currentScreen === step ? 'active' : ''} onClick={() => go(route)}>{label}</button>
           ))}
           <button className={path === 'g6' ? 'active' : ''} onClick={() => go('g6')}>G6 보호자 현황</button>
           <button className={path === 'g7' ? 'active' : ''} onClick={() => go('g7')}>G7 방문 후 확인</button>
