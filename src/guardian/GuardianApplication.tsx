@@ -91,7 +91,7 @@ export default function GuardianApplication({ path, previewRoot, onComplete }: {
   return (
     <main className="application" ref={frame}>
       <header className="application-header">
-        {step === 'g2' && !editing ? <a href="#/g6">‹ 방문 현황</a> : (
+        {step === 'g2' && !editing ? <a href="#/g1">‹ 보호자 홈</a> : (
           <button type="button" onClick={() => {
             if (step === 'g2' && informationComplete(draft)) review()
             else navigate(previousStep[step])

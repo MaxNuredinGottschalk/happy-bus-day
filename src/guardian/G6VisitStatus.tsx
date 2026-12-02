@@ -36,8 +36,9 @@ export default function G6VisitStatus() {
         <span>보호자 화면</span>
       </header>
       <div className="g6-body">
+        <a className="g6-home" href="#/g1">← 보호자 홈</a>
         <div>
-          <p className="g6-eyebrow">오늘의 방문 현황</p>
+          <p className="g6-eyebrow">방문 현황</p>
           <h1 id="g6-title">{v.elderName} 님의 방문</h1>
           <p className="g6-muted">같은 방문의 진행 상황을 확인하세요.</p>
         </div>

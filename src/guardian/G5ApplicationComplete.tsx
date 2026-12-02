@@ -24,7 +24,7 @@ export default function G5ApplicationComplete({ draft, schedule, savedForDemo }:
       <div>
         <h1 tabIndex={-1}>시연 신청이 완료되었어요</h1>
         <p className="application-muted">{savedForDemo
-          ? '시연 신청을 임시 DB에 저장했어요. 데모 패널 옆에서 신청을 선택해 방문 현황에 적용할 수 있어요.'
+          ? '시연 신청을 저장했어요. 데스크톱의 임시 신청 DB에서 이 신청을 방문 현황에 적용할 수 있어요.'
           : '방문 일정과 받는 곳을 확인하고 안내 문구를 미리 볼 수 있어요.'}</p>
       </div>
       <div className="application-note">
@@ -38,7 +38,7 @@ export default function G5ApplicationComplete({ draft, schedule, savedForDemo }:
       </section>
       <button className="application-primary" type="button" onClick={copyMessage}>안내 문구 복사</button>
       {copyStatus && <p role="status">{copyStatus}</p>}
-      <a className="application-secondary" href="#/g6">방문 현황 보기</a>
+      <a className="application-secondary" href="#/g1">보호자 홈으로</a>
     </div>
   )
 }

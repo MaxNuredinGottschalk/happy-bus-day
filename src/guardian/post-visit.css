@@ -28,6 +28,8 @@
 .g7 h2 { font-size: 1.25rem; line-height: 1.4; margin-bottom: 8px; }
 .g7 .g7-muted, .g7 dt { color: var(--muted); }
 
+.g7 .g7-nav { display: flex; flex-wrap: wrap; justify-content: space-between; column-gap: 12px; }
+
 .g7 .g7-back {
   display: flex;
   align-items: center;
