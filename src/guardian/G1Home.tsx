@@ -34,7 +34,7 @@ export default function G1Home() {
         </button>
 
         <section className="g1-card" aria-labelledby="g1-visit-title">
-          <h2 id="g1-visit-title">다가오는 방문</h2>
+          <h2 id="g1-visit-title">{v.status === 'done' ? '최근 방문' : '방문 정보'}</h2>
           <p className="g1-who"><strong>{v.elderName}님</strong> · {v.service}</p>
           <p className="g1-when">{v.dateText} {v.timeText}</p>
           <p className="g1-place">{v.placeText}</p>
@@ -82,7 +82,7 @@ export default function G1Home() {
       <nav className="g1-nav" aria-label="보호자 메뉴">
         <a href="#/g1" aria-current="page">홈</a>
         <a href="#/g6">방문 현황</a>
-        <a href="#/g7">안부 기록</a>
+        <a href="#/g7">방문 후 확인</a>
       </nav>
     </main>
   )

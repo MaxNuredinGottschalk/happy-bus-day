@@ -22,7 +22,10 @@ export default function G7PostVisit() {
       </header>
 
       <div className="g7-body">
-        <a className="g7-back" href="#/g6">← 방문 현황 보기</a>
+        <nav className="g7-nav" aria-label="보호자 메뉴">
+          <a className="g7-back" href="#/g6">← 방문 현황 보기</a>
+          <a className="g7-back" href="#/g1">보호자 홈</a>
+        </nav>
         <div>
           <h1 id="g7-title">방문 후 확인</h1>
           <p className="g7-muted">{visit.elderName} 님의 방문</p>

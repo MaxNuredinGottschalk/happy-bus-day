@@ -7,6 +7,8 @@
 .g6 h2{font-size:1.25rem;line-height:1.5;margin-bottom:12px}
 .g6 h3{font-size:1rem}
 .g6-eyebrow{font-weight:700;color:var(--teal)}
+.g6 .g6-home{align-self:flex-start;display:flex;align-items:center;min-height:44px;color:var(--teal);font-weight:700;text-underline-offset:.2em}
+.g6 .g6-home:focus-visible{outline:3px solid var(--teal);outline-offset:3px}
 .g6-muted,.g6-footer{color:var(--muted)}
 .g6-demo-note{border-left:4px solid var(--yellow-line);background:var(--yellow-soft);padding:14px 16px;font-size:.875rem}
 .g6-demo-note p{margin-top:6px}
