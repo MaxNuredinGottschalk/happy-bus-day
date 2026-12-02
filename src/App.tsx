@@ -5,6 +5,7 @@ import DemoApplicationPanel from './staff/DemoApplicationPanel'
 import { readDemoApplications, saveDemoApplications, type DemoApplication } from './staff/demoApplication'
 import G6VisitStatus from './guardian/G6VisitStatus'
 import G7PostVisit from './guardian/G7PostVisit'
+import G1Home from './guardian/G1Home'
 import GuardianApplication from './guardian/GuardianApplication'
 import { isApplicationStep } from './guardian/application'
 import { usePath } from './router'
@@ -28,6 +29,7 @@ export default function App() {
   }
   if (path === 'g6') screen = <G6VisitStatus />
   if (path === 'g7') screen = <G7PostVisit />
+  if (path === 'g1') screen = <G1Home />
 
   function storeApplication(application: DemoApplication) {
     setSavedApplications(current => [...current, application])
