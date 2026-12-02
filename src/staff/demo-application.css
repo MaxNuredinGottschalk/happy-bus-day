@@ -1,0 +1,54 @@
+.application-db {
+  width: 290px;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+.application-db p,
+.application-db dl { margin: 0; }
+
+.application-db .application-db-clear { align-self: flex-end; }
+
+.application-db-list {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.application-db-list legend { margin-bottom: 6px; font-weight: 700; }
+
+.application-db .application-db-record {
+  gap: 10px;
+  min-height: 48px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.application-db-record:has(:checked) {
+  border-color: var(--teal);
+  background: var(--teal-soft);
+}
+
+.application-db-record input { accent-color: var(--teal); }
+
+.application-db dl > div {
+  padding: 8px 0;
+  border-bottom: 1px solid var(--line-soft);
+}
+
+.application-db dt { color: var(--muted); }
+.application-db dd { margin: 0; }
+.application-db button:disabled { cursor: default; opacity: .55; }
+
+@media (min-width: 481px) {
+  .application-db { max-height: calc(100vh - 32px); overflow-y: auto; }
+}
+
+@media (1000px <= width <= 1120px) {
+  .stage > .demo { flex: 1 1 0; min-width: 0; max-width: 340px; }
+}
